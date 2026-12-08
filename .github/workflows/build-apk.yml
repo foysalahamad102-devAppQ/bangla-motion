@@ -21,7 +21,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # Capacitor Android-এর জন্য Java 21 লাগে — 17-এ "invalid source release: 21"
+          # দিয়ে Gradle বিল্ড #7 ফেইল করেছিল।
+          java-version: '21'
 
       # ডিপেন্ডেন্সি ইনস্টল — এটা ছাড়া `npx cap` চলে না (cap বাইনারি
       # node_modules/.bin-এ থাকে; CI-তে node_modules থাকে না)।
