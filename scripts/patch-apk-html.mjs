@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // বাংলা মোশন APK patch — original HTML -> www/index.html
 // মূল ফাইল কখনো বদলায় না: স্ক্রিপ্ট শুধু পড়ে, প্যাচ করা কপি www/-এ লেখে।
-// দুটো বদল ছাড়া আর কিছু বদলায় না:
+// দুটো বদলই idempotent — সোর্সে আগেই থাকলে আবার বসায় না, error-ও দেয় না।
+// (ওয়েবের আসল ফাইলে এখন শিম আছে, তাই গার্ড দিয়ে থামলে বিল্ড ফেইল করে।)
 //   [1] claude শিম — মূল <script>-এর আগে (না হলে APK-তে স্ক্রিপ্ট মরে যায়)
 //   [2] Export — Capacitor Filesystem+Share; না থাকলে আগের claude downloads
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,25 +38,21 @@ const SHIM =
   'window.claude = window.claude || { use: async function(){ return null; } };\n' +
   '</script>\n';
 
+// শিম আগেই থাকলে (ওয়েবের আসল ফাইলে এখন শিম আছে) আবার বসাই না — শুধু এড়িয়ে যাই।
 if (html.includes('window.claude = window.claude')) {
-  console.error('ERROR: সোর্সে শিম আগেই আছে — প্যাচ করা ফাইলকে সোর্স বানাবেন না।');
-  process.exit(1);
+  console.log('  [1] claude shim — সোর্সে আগেই আছে, আবার বসানো হলো না');
+} else {
+  const mainScript = '<script>\nconst BASE=';
+  const at = html.indexOf(mainScript);
+  if (at < 0) {
+    console.error('ERROR: মূল <script> + const BASE= খুঁজে পাইনি — সোর্স বদলে গেছে?');
+    process.exit(1);
+  }
+  html = html.slice(0, at) + SHIM + html.slice(at);
+  console.log('  [1] claude shim — মূল <script>-এর আগে বসেছে');
 }
-const mainScript = '<script>\nconst BASE=';
-const at = html.indexOf(mainScript);
-if (at < 0) {
-  console.error('ERROR: মূল <script> + const BASE= খুঁজে পাইনি — সোর্স বদলে গেছে?');
-  process.exit(1);
-}
-html = html.slice(0, at) + SHIM + html.slice(at);
 
 // ---------- [2] Export: Capacitor Filesystem + Share ----------
-const OLD_DL = "const dl=await claude.use('downloads');";
-const count = html.split(OLD_DL).length - 1;
-if (count !== 1) {
-  console.error(`ERROR: downloads লাইন ${count} বার পেলাম, ১ বার থাকার কথা — সোর্স বদলে গেছে?`);
-  process.exit(1);
-}
 // dl.save({filename, data}) সিগনেচার একই থাকে, তাই rec.onstop-এর পুরনো কল অপরিবর্তিত চলে।
 const NEW_DL =
   'const dl=await (async()=>{' +
@@ -71,7 +68,18 @@ const NEW_DL =
   '}' +
   "return window.claude?await window.claude.use('downloads'):null" +
   '})();';
-html = html.replace(OLD_DL, NEW_DL);
+const OLD_DL = "const dl=await claude.use('downloads');";
+const count = html.split(OLD_DL).length - 1;
+if (count === 1) {
+  html = html.replace(OLD_DL, NEW_DL);
+  console.log('  [2] export — Capacitor Filesystem+Share শাখা বসেছে (ফলব্যাক: claude downloads)');
+} else if (html.includes('C.Plugins.Filesystem')) {
+  // Capacitor শাখা আগেই বসানো আছে — আবার বসাই না।
+  console.log('  [2] export — Capacitor শাখা সোর্সে আগেই আছে, আবার বসানো হলো না');
+} else {
+  console.error(`ERROR: downloads লাইন ${count} বার পেলাম, ১ বার থাকার কথা — সোর্স বদলে গেছে?`);
+  process.exit(1);
+}
 
 // ---------- লেখা ----------
 const outDir = resolve(projectRoot, 'www');
@@ -80,5 +88,3 @@ const out = join(outDir, 'index.html');
 writeFileSync(out, html, 'utf8');
 console.log(`patched: ${src}`);
 console.log(`     -> ${out} (${origLen} -> ${html.length} bytes)`);
-console.log('  [1] claude shim — মূল <script>-এর আগে বসেছে');
-console.log('  [2] export — Capacitor Filesystem+Share শাখা (ফলব্যাক: claude downloads)');
