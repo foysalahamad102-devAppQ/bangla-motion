@@ -1,0 +1,4 @@
+# generated — www/ is built by scripts/patch-apk-html.mjs
+www/
+node_modules/
+android/
