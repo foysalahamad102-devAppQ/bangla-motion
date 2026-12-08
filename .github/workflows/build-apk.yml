@@ -21,6 +21,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # ডিপেন্ডেন্সি ইনস্টল — এটা ছাড়া `npx cap` চলে না (cap বাইনারি
+      # node_modules/.bin-এ থাকে; CI-তে node_modules থাকে না)।
+      # না থাকলে "Add Android platform" ধাপ exit code 1-এ ফেইল করে।
+      - name: Install dependencies
+        run: npm ci
+
       # মূল HTML -> প্যাচ করা www/index.html (claude শিম + Capacitor Export)
       - name: Patch HTML for APK
         run: node scripts/patch-apk-html.mjs
