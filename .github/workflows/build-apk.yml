@@ -13,7 +13,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Capacitor 9 CLI-র জন্য Node >= 24 লাগে — 20-এ "[fatal] The Capacitor CLI
+          # requires NodeJS >=24.0.0" দিয়ে বিল্ড #6 ফেইল করেছিল।
+          node-version: '24'
           cache: npm
 
       - uses: actions/setup-java@v4
